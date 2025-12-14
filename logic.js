@@ -169,10 +169,23 @@ async function loadConversations() {
         const response = await fetch('api.php', {
             headers: {
                 'Accept': 'application/json'
-            }
+            },
+            credentials: 'same-origin' // Include cookies for session
         });
 
         if (!response.ok) {
+            // Check if it's an authentication error
+            if (response.status === 401) {
+                const data = await response.json();
+                if (!data.authenticated) {
+                    // Session expired - show login again
+                    isAuthenticated = false;
+                    document.getElementById('loginContainer').style.display = 'flex';
+                    document.getElementById('mainContainer').style.display = 'none';
+                    document.getElementById('password').focus();
+                    return;
+                }
+            }
             throw new Error(`HTTP error! status: ${response.status}`);
         }
 
@@ -222,12 +235,125 @@ async function loadConversations() {
     }
 }
 
-// Set up event listeners
-document.getElementById('searchText').addEventListener('input', filterConversations);
-document.getElementById('dateFrom').addEventListener('change', filterConversations);
-document.getElementById('dateTo').addEventListener('change', filterConversations);
-document.getElementById('clearFilters').addEventListener('click', clearAllFilters);
-document.getElementById('toggleAll').addEventListener('click', toggleAllConversations);
+// Authentication state
+let isAuthenticated = false;
 
-// Load conversations on page load
-loadConversations();
+// Check authentication status
+async function checkAuth() {
+    try {
+        const response = await fetch('check_auth.php');
+        const data = await response.json();
+        return data.authenticated === true;
+    } catch (error) {
+        return false;
+    }
+}
+
+// Handle login
+async function handleLogin(event) {
+    event.preventDefault();
+    
+    const passwordInput = document.getElementById('password');
+    const loginBtn = document.getElementById('loginBtn');
+    const loginError = document.getElementById('loginError');
+    
+    const password = passwordInput.value;
+    
+    if (!password) {
+        loginError.textContent = 'Please enter a password';
+        loginError.style.display = 'block';
+        return;
+    }
+    
+    // Disable button and show loading
+    loginBtn.disabled = true;
+    loginBtn.textContent = 'Logging in...';
+    loginError.style.display = 'none';
+    
+    try {
+        const formData = new FormData();
+        formData.append('password', password);
+        
+        const response = await fetch('login.php', {
+            method: 'POST',
+            body: formData
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            // Login successful - show main content
+            isAuthenticated = true;
+            document.getElementById('loginContainer').style.display = 'none';
+            document.getElementById('mainContainer').style.display = 'block';
+            
+            // Set up event listeners for authenticated content
+            setupEventListeners();
+            
+            // Load conversations
+            loadConversations();
+        } else {
+            // Login failed
+            loginError.textContent = data.message || 'Invalid password';
+            loginError.style.display = 'block';
+            passwordInput.value = '';
+            passwordInput.focus();
+        }
+    } catch (error) {
+        loginError.textContent = 'Error connecting to server. Please try again.';
+        loginError.style.display = 'block';
+    } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Login';
+    }
+}
+
+// Set up event listeners (only when authenticated)
+function setupEventListeners() {
+    const searchText = document.getElementById('searchText');
+    const dateFrom = document.getElementById('dateFrom');
+    const dateTo = document.getElementById('dateTo');
+    const clearFilters = document.getElementById('clearFilters');
+    const toggleAll = document.getElementById('toggleAll');
+    
+    if (searchText) searchText.addEventListener('input', filterConversations);
+    if (dateFrom) dateFrom.addEventListener('change', filterConversations);
+    if (dateTo) dateTo.addEventListener('change', filterConversations);
+    if (clearFilters) clearFilters.addEventListener('click', clearAllFilters);
+    if (toggleAll) toggleAll.addEventListener('click', toggleAllConversations);
+}
+
+// Initialize app
+async function init() {
+    // Set up login form handler (always available)
+    const loginForm = document.getElementById('loginForm');
+    if (loginForm) {
+        loginForm.addEventListener('submit', handleLogin);
+    }
+    
+    // Check if already authenticated
+    isAuthenticated = await checkAuth();
+    
+    if (isAuthenticated) {
+        // Show main content
+        document.getElementById('loginContainer').style.display = 'none';
+        document.getElementById('mainContainer').style.display = 'block';
+        
+        // Set up event listeners for authenticated content
+        setupEventListeners();
+        
+        // Load conversations
+        loadConversations();
+    } else {
+        // Show login form
+        document.getElementById('loginContainer').style.display = 'flex';
+        document.getElementById('mainContainer').style.display = 'none';
+    }
+}
+
+// Initialize on page load
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+} else {
+    init();
+}

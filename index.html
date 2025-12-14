@@ -7,7 +7,25 @@
     <link rel="stylesheet" href="global.css">
 </head>
 <body>
-    <div class="container">
+    <!-- Login Form (shown when not authenticated) -->
+    <div id="loginContainer" class="login-container">
+        <div class="login-box">
+            <h1>🔐 Enter password</h1>
+            <p class="subtitle">Access the chat archive of:</p>
+            <p class="subtitle"><a href="https://andreaserni.com" target="_blank" rel="noopener noreferrer">www.andreaserni.com</a></p>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="password">Password:</label>
+                    <input type="password" id="password" name="password" required autofocus>
+                </div>
+                <button type="submit" id="loginBtn">Login</button>
+                <div id="loginError" class="login-error" style="display: none;"></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Content (shown when authenticated) -->
+    <div id="mainContainer" class="container" style="display: none;">
         <header>
             <h1>🤖 Twin Chats Archive</h1>
             <p class="subtitle">Conversations held with Andi's Digital Twin on <a href="https://andreaserni.com" target="_blank" rel="noopener noreferrer">www.andreaserni.com</a></p>
